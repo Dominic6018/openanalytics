@@ -109,8 +109,8 @@ If you skip any of these, only the related feature is unavailable. Everything el
 
 ## License
 
-OpenAnalytics is released under the AGPL-3.0 license. If you modify the source code and offer it as a network service, you must make your modified source code available to the users of that service.
+OpenAnalytics is released under the MIT license. If you modify the source code and offer it as a network service, you must make your modified source code available to the users of that service.
 
-The tracking script that runs on your website is licensed under MIT. Installing it does not place any AGPL-3.0 obligations on your website.
+The tracking script that runs on your website is licensed under MIT. Installing it does not place any MIT obligations on your website.
 
 This repository is based on the OpenAnalytics project by OpenLabs. The OpenAnalytics name is not covered by the license.
