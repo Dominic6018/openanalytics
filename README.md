@@ -1,194 +1,116 @@
 # OpenAnalytics
 
+OpenAnalytics is an open-source web analytics platform designed around visitor privacy. Add one small script to your website, and you can see visitors, traffic sources, popular pages, conversions and revenue in a single dashboard.
 
-<a href="https://vercel.com/open-source-program">
-  <img alt="Vercel OSS Program" src="https://vercel.com/oss/program-badge-2026.svg" />
-</a>
+It uses no cookies and never stores visitors' IP addresses. You can install the whole system on your own server, so your analytics data does not have to be handed to an outside analytics company.
 
+## What problem does it solve?
 
-Privacy-first web analytics. One lightweight tracker script, no
-cookies, no cross-site profiles, aggregate-only reads — self-hostable on your
-own hardware under AGPL-3.0.
+To run a website well, you need to know how many people visit and where they leave. Many analytics tools answer that by tracking visitors with cookies and keeping the collected data on the vendor's servers.
 
-A hosted instance runs at **[getopen.so](https://getopen.so)**, operated by the
-authors: the same code, someone else's servers.
+OpenAnalytics brings three things together:
 
-<a href="https://neon.com"><img src="docs/images/neon-logo.svg" alt="Neon" width="180"></a>
+- **The metrics you need**: visits, sources, conversions, performance and revenue in one place.
+- **Protection for visitors**: by default, a visitor is not recognized for longer than a day.
+- **Ownership of your data**: when you host it yourself, the data is stored on your server.
 
-**Sponsored by the [Neon Open Source Program](https://neon.com).** Neon is the
-managed Postgres behind getopen.so and the one we recommend for self-hosting —
-see [Deploying with Neon](infra/selfhost/NEON.md).
+## Key features
 
-![The Overview screen: visitors, pageviews, bounce rate, average visit and
-revenue across a day, with top pages, referrers and revenue
-underneath](docs/images/dashboard.png)
+### Traffic analytics
 
-▶ **[Watch the dashboard in motion](https://www.youtube.com/watch?v=qS_yALtcreI)**,
-a tour of these same screens on YouTube.
+- **Overview**: visitors, pageviews, bounce rate and average visit time for any period you choose.
+- **Sources**: where visits begin, such as search, social media or other websites. Visits from AI services such as ChatGPT, Claude and Perplexity are also reported separately.
+- **Pages, locations and devices**: top pages, entry and exit pages, countries and cities, browsers and operating systems.
+- **Realtime**: who is on the site now and which page they are viewing, updated without refreshing.
 
-## What is in this repository
+### Conversions and results
 
-The product, as one pnpm monorepo:
+- **Custom events**: record actions such as sign-up clicks or downloads, using an HTML attribute, a dashboard rule or JavaScript.
+- **Funnels**: define a series of steps and see how many visitors drop out at each one.
+- **Revenue**: connect a Stripe or Polar account to see revenue and refunds. You can also choose to link payments to the visits that led to them.
+- **Web performance**: measure the loading speed, responsiveness and visual stability that real visitors experience, based on Core Web Vitals.
 
-| App                  | Role                                                                                                                                         |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/tracker`       | The browser snippet — a few KiB, with a byte budget CI enforces                                                                              |
-| `apps/collector`     | Ingest: validates, sanitizes, rate-limits, enqueues                                                                                          |
-| `apps/worker`        | Drains the queue into ClickHouse; sessions, rollups, exports, mail, deletions                                                                |
-| `apps/api`           | Control plane: auth, sites, keys, sharing, event definitions, funnels, widgets, revenue, AI assistant, MCP                                   |
-| `apps/query-gateway` | The only process allowed to read ClickHouse; verifies signed query envelopes                                                                 |
-| `apps/realtime`      | The SSE stream behind the live dashboard                                                                                                     |
-| `apps/web`           | The dashboard (Next.js)                                                                                                                      |
-| `apps/cli`           | `oa` — site setup, stats, device-flow login                                                                                                  |
-| `packages/*`         | domain, postgres (+migrations), clickhouse (+migrations), redis, auth, contracts (OpenAPI), observability, integrations, migrations, testkit |
+### Sharing and integrations
 
-Stores: **Postgres** (control plane), **ClickHouse** (events and rollups),
-**Valkey ×2** (one durable event queue, one losable realtime cache).
+- **Teams**: assign owner, admin or viewer access for each site.
+- **Public dashboards and widgets**: share a read-only view that needs no login, or embed a metric in another web page.
+- **AI access**: ask the built-in assistant about your data, or connect an external AI tool that supports MCP.
+- **API and command-line tool**: read your analytics from other systems or from a terminal.
+- **Data transfer**: import existing data from Plausible and Umami, and export the data you collect.
 
-What it does, in one list: page views, custom and attribute-driven events,
-sessions, web vitals, funnels, per-site retention, embeddable widgets, public
-share links, revenue analytics from _your_ Stripe account, CSV/JSON import and
-export, an MCP server, and a CLI.
+## How does it work?
 
-**Who is on the site now**, from a presence cache rather than a table scan.
-Names are generated per visitor and mean nothing outside the day they were
-minted.
+Data passes through five stages between a visitor opening a page and a number appearing in your dashboard.
 
-![The realtime screen: five visitors online with the page each is on, and
-everyone seen in the last 24 hours below them](docs/images/realtime.png)
+1. **Collect**: the tracking script on your website detects pageviews and events and sends them to the collection server. The script is kept within 10 KB when compressed.
+2. **Validate and anonymize**: the collection server checks the data and filters out bots and visitors who have opted out of tracking. The IP address is used to derive an anonymous identifier and a location, and is not stored.
+3. **Queue safely**: the server confirms receipt only after the validated events have been saved to a queue. If the processing server stops for a while, queued events remain there and are processed once it recovers.
+4. **Process and summarize**: the processing server writes queued events to the analytics database. It starts a new visit after more than 30 minutes of inactivity and prepares summaries so that reports load quickly.
+5. **Query and display**: when you open the dashboard, the system checks your permissions and returns the results. Analytics queries go through a dedicated gateway that runs only pre-approved queries.
 
-**Where one visitor went**, session by session. The identity behind a trail is
-a salted hash that rotates every night, so the trail is as long as a visit and
-never as long as a person.
+Realtime data follows a separate path. Open pages send small, regular signals that show a visitor is present. These signals last about five minutes and are not kept as history.
 
-![One visitor's trail: two visits, one arrived direct and one from X, each
-listing the pages opened inside it](docs/images/visitor-journey.png)
+## System components
 
-**Where they are**, at city level and only when a site opts in. The lookup runs
-against a database on your own disk and never leaves the host.
+Each role is handled by a separate service.
 
-![A globe with visitors placed on it, one each in eastern Europe, north Africa,
-the Middle East and South America](docs/images/live-globe.png)
+| Component | Role |
+| --- | --- |
+| Tracking script | Detects pageviews and events in the visitor's browser. |
+| Collection server | Validates and anonymizes events, then saves them to the queue. |
+| Processing server | Stores and summarizes events, and handles tasks such as sending email and deleting data. |
+| API server | Manages login, permissions, site settings and integrations. |
+| Query gateway | Handles the application's analytics queries and runs only those that are approved. |
+| Realtime server | Streams current visitor activity to the dashboard. |
+| Dashboard | The web interface for viewing results and managing settings. |
 
-Architecture rules CI enforces, not conventions:
+Data is stored according to its purpose.
 
-- `apps/web` may import only `packages/contracts` — the OpenAPI document is the
-  single seam between frontend and backend.
-- ClickHouse is reachable only through the query gateway, which verifies
-  Ed25519-signed query envelopes minted by the api.
-- The tracker has a hard byte budget; a change that exceeds it fails CI.
-- The Postgres schema this repository builds contains no billing tables, and a
-  CI job asserts that against a real database rather than a file list.
+| Data store | What it holds |
+| --- | --- |
+| PostgreSQL | Accounts, sites, permissions and settings |
+| ClickHouse | Visitor events and summarized results |
+| Valkey | Events waiting to be processed and realtime presence, in two separate instances |
 
-## Self-hosting
+## How visitor privacy is protected
 
-**[SELF-HOSTING.md](SELF-HOSTING.md)** is the guide: a generator script, one
-`docker compose up -d`, automatic TLS, and an explanation of every secret and
-every failure mode. Requirements are a Linux host with Docker, four DNS records,
-about 4 GB of RAM and 25 GB of free disk.
+- **No cookies.** No visitor identifier is stored on the device. The script does keep a few technical values in browser storage, such as unsent events and consent status, and you can turn this off.
+- **Anonymous identifiers change daily.** They are calculated differently for each site and replaced at midnight UTC. Visits to different sites are not linked.
+- **IP addresses are not stored.** Locations are looked up in a database on your own server, so IP addresses are not sent to an outside location service.
+- **Opt-out signals are respected.** Global Privacy Control and Do Not Track are honored by default.
+- **Sensitive input is not collected.** The script does not capture keystrokes or form values, or record visitors' screens.
 
-**Installing is a pull, not a build.** A release publishes ten images to
-`ghcr.io/openlabs-so/openanalytics`, so a fresh host is a few minutes and needs
-no toolchain on it.
+Identifying signed-in users and linking payments to visits are optional features that you must enable yourself. They can recognize a visitor across several days or connect a visitor to an order, so you are responsible for obtaining any consent required.
 
-**Point four names at the host before you start.** Certificates are issued on
-the first boot and issuance fails without them, half an hour later and nowhere
-near the cause:
+## Getting started
 
-```
-app.example.com   api.example.com   c.example.com   rt.example.com
-```
+1. **Install**: set up OpenAnalytics on your server.
+2. **Create an account**: open the dashboard and create the first account. Do this immediately after installation, because the first person to reach the dashboard can claim it.
+3. **Add a site**: register the website you want to analyze and get its tracking script.
+4. **Insert the script**: paste the script into your website. Installation guides cover common platforms, including Next.js, React, Vue and WordPress.
+5. **View results**: metrics appear in the dashboard as visits come in.
 
-```sh
-git clone https://github.com/OpenLabs-so/openanalytics
-cd openanalytics
-git checkout "$(git tag -l 'v*' --sort=-v:refname | sed '/-/d' | head -1)"   # newest release, not main
-cd infra/selfhost
-./generate-secrets.sh --domain example.com --email you@example.com --with-geoip
-docker compose pull && docker compose up -d
-# then open https://app.example.com and create the first account
-```
+## Installation requirements
 
-**The checkout is where the version is chosen, and it is chosen once.** The
-generator reads the tag back out of the tree it is standing in and points `.env`
-at that release's images, printing which it picked and why; on a branch, on
-`main`, or with no git at all it writes the build defaults instead. That is not
-a convenience — the compose file, the env templates and the migrations ship
-_with_ the images, so a release's images against another tree is a configuration
-nobody has tested.
+- A Linux server with Docker and Docker Compose
+- About 4 GB of memory and 25 GB of free disk space
+- Four domain names pointing to the server, for the dashboard, API, collection and realtime services
 
-**Postgres can live on Neon instead of on the host.** The stack bundles a
-Postgres container, and [Neon](https://neon.com) is the managed option we
-recommend: four environment variables and one line in `.env`, and Postgres
-backups and point-in-time restore become Neon's job.
-**[infra/selfhost/NEON.md](infra/selfhost/NEON.md)** walks through it, including
-moving an existing install across.
+Some features need additional setup.
 
-Images are amd64. On arm64, or to run a branch, build the ten here instead:
-same compose file, one flag, about ten minutes and swap on a 4 GB box. Later,
-`./upgrade.sh` moves between releases and takes the snapshot `./rollback.sh`
-needs, because **migrations do not go down**: the way back is a restore, and a
-restore discards what arrived after the upgrade. It tells you that before it
-starts, not at rollback time when you no longer have a choice.
-[RELEASING.md](RELEASING.md) is what a version number here means.
+| Feature | What it needs |
+| --- | --- |
+| Email login and team invitations | An email delivery service |
+| Country and city reports | A location database file |
+| AI assistant | An API key for OpenAI or a compatible service |
+| Data import and export | S3-compatible storage |
 
-To run it from source instead — for development, or to slot the services into
-infrastructure you already have — follow
-[Running from source](SELF-HOSTING.md#running-from-source). **The order matters
-and one obvious order does not work:** the migration runners are compiled
-output, so `pnpm run build` comes before `pnpm run migrate:postgres`.
+If you skip any of these, only the related feature is unavailable. Everything else works normally. For detailed installation, backup and upgrade instructions, see the SELF-HOSTING.md file in this repository.
 
-`infra/selfhost/env/*.env.example` documents every variable each service reads,
-and there is one file per service on purpose — the environment schema forbids
-some keys to some services, so a single shared `.env` cannot be correct. The
-AI assistant (`OPENAI_API_KEY`) and object storage are optional: unset, those
-surfaces disable themselves and everything else runs.
+## License
 
-Run the test suite the way CI does:
+OpenAnalytics is released under the AGPL-3.0 license. If you modify the source code and offer it as a network service, you must make your modified source code available to the users of that service.
 
-```sh
-pnpm run test          # unit + contract + tracker, no infrastructure needed
-pnpm run verify        # everything CI checks, including boundaries and the size budget
-```
+The tracking script that runs on your website is licensed under MIT. Installing it does not place any AGPL-3.0 obligations on your website.
 
-## Privacy model
-
-No cookies, no fingerprinting, no cross-site identifiers. Visitor identity is a
-daily-rotating salted hash; raw IP addresses are never stored. Do Not Track and
-Global Privacy Control are honored at the collector, before anything is written.
-City-level geolocation is opt-in per site.
-
-Geolocation is resolved locally against a database on your own disk — no lookup
-ever leaves the host. None is bundled (a 60 MB download, and stale within a month);
-`infra/selfhost/geoip/fetch-dbip.sh` downloads one.
-
-> IP Geolocation by DB-IP — [https://db-ip.com](https://db-ip.com) — used under
-> [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-
-## Contributing
-
-**Pull requests are merged here, with your name on the commit.** This
-repository used to receive periodic exports from a private monorepo, and a
-merged PR was flattened by the next one; that ended in August 2026. A bot asks
-you to sign the [CLA](CLA.md) once — it is not an assignment, you keep your
-copyright — and there is no DCO sign-off on top of it.
-
-[CONTRIBUTING.md](CONTRIBUTING.md) has the setup, the ground rules CI enforces,
-and where to start.
-[Discussions](https://github.com/OpenLabs-so/openanalytics/discussions) are for
-questions and for ideas worth talking through first.
-
-Security reports: [SECURITY.md](SECURITY.md) — please not a public issue.
-
-## License and trademark
-
-Code: [AGPL-3.0](LICENSE). If you run a modified OpenAnalytics as a network
-service, the AGPL requires you to offer your modified source to its users.
-
-The browser tracker is the exception: `apps/tracker/` and the `oa.js` it builds
-are [MIT](apps/tracker/LICENSE), because it is the one file that runs on your
-site, not on the server. Embedding it creates no obligation under the AGPL.
-
-The "OpenAnalytics" name and the hosted service's domain identify the instance
-its authors operate and are **not** part of the license grant. A self-hosted
-instance runs the software, not the brand.
+This repository is based on the OpenAnalytics project by OpenLabs. The OpenAnalytics name is not covered by the license.
