@@ -54,23 +54,23 @@ Realtime data follows a separate path. Open pages send small, regular signals th
 
 Each role is handled by a separate service.
 
-| Component | Role |
-| --- | --- |
-| Tracking script | Detects pageviews and events in the visitor's browser. |
-| Collection server | Validates and anonymizes events, then saves them to the queue. |
+| Component         | Role                                                                                     |
+| ----------------- | ---------------------------------------------------------------------------------------- |
+| Tracking script   | Detects pageviews and events in the visitor's browser.                                   |
+| Collection server | Validates and anonymizes events, then saves them to the queue.                           |
 | Processing server | Stores and summarizes events, and handles tasks such as sending email and deleting data. |
-| API server | Manages login, permissions, site settings and integrations. |
-| Query gateway | Handles the application's analytics queries and runs only those that are approved. |
-| Realtime server | Streams current visitor activity to the dashboard. |
-| Dashboard | The web interface for viewing results and managing settings. |
+| API server        | Manages login, permissions, site settings and integrations.                              |
+| Query gateway     | Handles the application's analytics queries and runs only those that are approved.       |
+| Realtime server   | Streams current visitor activity to the dashboard.                                       |
+| Dashboard         | The web interface for viewing results and managing settings.                             |
 
 Data is stored according to its purpose.
 
-| Data store | What it holds |
-| --- | --- |
-| PostgreSQL | Accounts, sites, permissions and settings |
-| ClickHouse | Visitor events and summarized results |
-| Valkey | Events waiting to be processed and realtime presence, in two separate instances |
+| Data store | What it holds                                                                   |
+| ---------- | ------------------------------------------------------------------------------- |
+| PostgreSQL | Accounts, sites, permissions and settings                                       |
+| ClickHouse | Visitor events and summarized results                                           |
+| Valkey     | Events waiting to be processed and realtime presence, in two separate instances |
 
 ## How visitor privacy is protected
 
@@ -98,12 +98,12 @@ Identifying signed-in users and linking payments to visits are optional features
 
 Some features need additional setup.
 
-| Feature | What it needs |
-| --- | --- |
-| Email login and team invitations | An email delivery service |
-| Country and city reports | A location database file |
-| AI assistant | An API key for OpenAI or a compatible service |
-| Data import and export | S3-compatible storage |
+| Feature                          | What it needs                                 |
+| -------------------------------- | --------------------------------------------- |
+| Email login and team invitations | An email delivery service                     |
+| Country and city reports         | A location database file                      |
+| AI assistant                     | An API key for OpenAI or a compatible service |
+| Data import and export           | S3-compatible storage                         |
 
 If you skip any of these, only the related feature is unavailable. Everything else works normally. For detailed installation, backup and upgrade instructions, see the SELF-HOSTING.md file in this repository.
 
